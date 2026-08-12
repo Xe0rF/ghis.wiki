@@ -1,27 +1,30 @@
 # ghis Wiki
 
-`ghis` 用 Profile 表示一套 Git 提交身份和 GitHub 账号，再根据当前仓库选择 Profile。仓库绑定、规则和默认值只负责“选谁”；Git 配置片段、HTTPS credential helper 与进程级 `gh` 凭据负责“怎样以这个身份执行”。
+`ghis` 是 Linux/zsh 环境中的本地 GitHub 身份边界工具：它按 Git 仓库或 worktree 解析 Profile，让提交身份、Git HTTPS 凭据和 `gh` 子进程所用账号尽量一致。默认使用 HTTPS；它不切换 `gh` 的全局活动账号、不改写 remote，也不保存 token 或私钥。
 
-## 从这里开始
+本 Wiki 说明架构、边界和复杂场景。逐命令用法、安装和 TUI 按键请看项目 [README](https://github.com/Xe0rF/gh-identify-switcher/blob/develop/README.md)、CLI `--help` 与 TUI 内提示。
 
-- [开始使用](Getting-Started)：安装依赖、发现 `gh` 账号、创建 Profile、绑定仓库和第一次提交。
-- [配置与规则](Configuration-and-Rules)：完整配置结构、身份解析顺序、规则优先级、behavior、XDG 路径和 worktree 配置片段。
-- [1Password 与 SSH 签名](1Password-and-SSH-Signing)：配置 1Password SSH Agent、选择公钥及启用 SSH commit signing。
-- [安全与诊断](Security-and-Diagnostics)：token 如何流转、HTTPS/SSH 的保护边界、`doctor` 检查项和常见排障。
-- [Shell 集成](Shell-Integration)：zsh wrapper、身份提示、临时绕过和卸载。
-- [开发与打包](Development-and-Packaging)：本地开发、测试、发布归档和 Arch Linux 打包。
+## 阅读地图
 
-## 建议阅读顺序
+- [Architecture](Architecture)：Profile 解析、Git 持久化和 credential/SSH 执行路径。
+- [Security Boundaries](Security-Boundaries)：token、SSH、签名、hook 与明确绕过的安全模型。
+- [Advanced Scenarios](Advanced-Scenarios)：规则、worktree、XDG、自建 Enterprise、非 Git 目录和 AI coding agent 集成。
+- [Troubleshooting](Troubleshooting)：先观察、再修复的排障路径。
+- [Maintainer Guide](Maintainer-Guide)：维护、测试、发布边界。
 
-第一次使用先看“开始使用”。需要让不同目录自动选择账号时再配置规则；需要 1Password 或提交签名时单独阅读对应页面。遇到身份不符合预期、HTTPS 凭据或 Agent 问题时，从 `ghis status` 和“安全与诊断”开始排查。
+## 心智模型
 
-## 四个关键概念
+一个 **Profile** 包含 GitHub 主机/login、Git 提交姓名/邮箱，以及可选 SSH 与 SSH commit signing 设置。选择顺序是：显式 Profile、仓库绑定、最高优先级规则、唯一的 remote owner/login 对应、默认 Profile、未解析。已失效的显式选择或仓库绑定会停止，而不是静默回退到另一个账号。
 
-- **Profile**：GitHub 主机和登录名、提交姓名和邮箱，以及可选的 SSH/签名设置。
-- **仓库绑定**：保存在 Git 管理目录中的 `ghis.profile` 标记；每个 worktree 可以绑定不同 Profile。
-- **规则**：在仓库没有显式绑定时，根据主机、owner、仓库名、remote 或 Git 目录确定 Profile。
-- **behavior**：决定无法解析身份、规则自动绑定、未纳管 SSH 和身份提示应如何处理。
+仓库绑定决定“选谁”；Git fragment、主机范围的 HTTPS credential helper 及（支持时）Git named hook 决定“怎样执行”。因此，绑定在不经 zsh wrapper 的直接 Git 调用中仍能提供 Git identity 和持久化保护；wrapper 则提供每次执行的解析、`gh` token 注入、敏感操作提示和目标主机校验。
+
+## 范围与非目标
+
+- 管理 GitHub 多账号对应的 Git identity 与认证边界，而非替代 Git、`gh`、OpenSSH、操作系统 keyring 或 1Password。
+- Profile 的 `host` 可为 `github.com`、Enterprise Cloud 或 GitHub Enterprise Server（含非默认端口）；只有 GitHub.com 支持自动生成 ID-based noreply 邮箱。
+- 普通非 Git 目录没有仓库绑定、规则上下文或 remote。`ghis status` 只会报告未处于 Git 仓库；直接 `git`/`gh` 仍按原生行为运行。
+- 其他 Git 服务、跨主机 submodule 与用户自行指定的认证方式不自动纳入 Profile；它们保留各自的 Git/SSH 配置。
 
 ## 许可证
 
-ghis 采用 GNU Affero General Public License v3.0 or later（`AGPL-3.0-or-later`）。分发修改版，或通过网络向用户提供受 AGPL 覆盖的修改版时，需要按许可证向相应用户提供对应源码；完整条款以仓库中的 `LICENSE` 为准。
+ghis 使用 [GNU Affero General Public License v3.0 or later](https://github.com/Xe0rF/gh-identify-switcher/blob/develop/LICENSE)（`AGPL-3.0-or-later`）。完整义务以仓库 `LICENSE` 为准。
