@@ -1,6 +1,6 @@
 # Maintainer Guide
 
-本页面向维护 ghis 的行为与安全边界，不替代贡献流程中的具体 build/test 命令。项目结构、当前工具链、质量门和 packaging 入口以仓库 `AGENTS.md`、CI 和 [README](https://github.com/Xe0rF/gh-identify-switcher/blob/develop/README.md) 为准。
+本页面面向 GitHub Identity Switcher（ghis）的行为与安全边界维护，不替代贡献流程中的具体 build/test 命令。项目结构、当前工具链、质量门和 packaging 入口以仓库 `AGENTS.md`、CI 和 [README](https://github.com/Xe0rF/ghis/blob/develop/README.md) 为准。
 
 ## Preserve the architecture
 

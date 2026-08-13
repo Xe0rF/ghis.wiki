@@ -1,8 +1,8 @@
-# ghis Wiki
+# GitHub Identity Switcher (`ghis`) Wiki
 
 `ghis` 是 Linux/zsh 环境中的本地 GitHub 身份边界工具：它按 Git 仓库或 worktree 解析 Profile，让提交身份、Git HTTPS 凭据和 `gh` 子进程所用账号尽量一致。默认使用 HTTPS；它不切换 `gh` 的全局活动账号、不改写 remote，也不保存 token 或私钥。
 
-本 Wiki 说明架构、边界和复杂场景。逐命令用法、安装和 TUI 按键请看项目 [README](https://github.com/Xe0rF/gh-identify-switcher/blob/develop/README.md)、CLI `--help` 与 TUI 内提示。
+本 Wiki 说明架构、边界和复杂场景。逐命令用法与安装请看项目 [README](https://github.com/Xe0rF/ghis/blob/develop/README.md) 和 CLI `--help`。
 
 ## 阅读地图
 
@@ -27,4 +27,4 @@
 
 ## 许可证
 
-ghis 使用 [GNU Affero General Public License v3.0 or later](https://github.com/Xe0rF/gh-identify-switcher/blob/develop/LICENSE)（`AGPL-3.0-or-later`）。完整义务以仓库 `LICENSE` 为准。
+ghis 使用 [GNU Affero General Public License v3.0 or later](https://github.com/Xe0rF/ghis/blob/develop/LICENSE)（`AGPL-3.0-or-later`）。完整义务以仓库 `LICENSE` 为准。
