@@ -16,13 +16,14 @@ ghis 的目标是让显示身份与实际 Git/`gh` 身份一致，并在 Profile
 
 包装后的 `gh` 在 token 注入前核对 `--hostname`、`--repo`/`-R`、API/PR/Issue/Gist URL、`GH_REPO` 和当前 fetch remote。GitHub.com、Enterprise Cloud 和自建 GHES 使用相应 token 环境变量；不会改变 `gh` 全局活动账号。自定义 alias、extension 或未纳管的顶层命令若无法确认目标主机，会停止并提示明确绕过。
 
-`gh` 使用 fetch remote 解析仓库上下文；Git push 认证则使用 push URL 优先的 Git remote 逻辑。一个仓库可以因此在 Git push 与 `gh` 上观察到不同 remote，但二者都必须与所选 Profile host 一致。
+`gh` 使用 fetch remote 解析仓库上下文；Git push 认证则使用 push URL 优先的 Git remote 逻辑。一个仓库可以因此在 Git push 与 `gh` 上观察到不同 remote，但二者都必须与所选 Profile host 一致。对具体 Git 操作，ghis 还按命令解析实际 fetch/push target；多个 `pushurl` 或无法确认目标时不得用 `origin` 猜测安全结论。
 
 ## SSH transport and signing
 
 - `external`：系统 OpenSSH config、Agent、Host alias 和 ProxyJump 由用户负责。若 remote 是 SSH，`ssh_unmanaged` 默认为警告继续，也可设为 `fail`。
 - `one-password`：优先发现 1Password SSH Agent，或使用 Profile 指定 socket；执行时核对 public key/fingerprint，并限制到该 Agent/key。
 - `managed`：与 one-password 使用同样的受限执行边界，但不声称 Agent 来自 1Password。
+- `forwarded-agent`（仅用于 signing）：只使用当前 SSH 会话的 `SSH_AUTH_SOCK`，要求显式 public key/fingerprint；不查找本机 1Password socket、不写 `IdentityAgent`、不覆盖 socket，也不自动发现远端不存在的 `op-ssh-sign`。SSH Agent forwarding 必须由用户和服务器预先配置，详见 [Remote Development and Agent Forwarding](Remote-Development-and-Agent-Forwarding)。
 
 受限 SSH 命令使用 `-F /dev/null`、`IdentitiesOnly=yes`、`ControlMaster=no`、`ControlPath=none`，显式指定 `IdentityAgent` 与公钥；并清除继承的 `GIT_SSH`、`GIT_SSH_COMMAND`、`GIT_SSH_VARIANT`。代价是 Host alias、ProxyJump 等用户 SSH config 不生效，需要这些拓扑时选 `external`。
 

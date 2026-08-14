@@ -53,14 +53,37 @@ GHIS_BYPASS=1 git config --show-origin --get-all http.https://HOST.extraHeader
 
 ```sh
 ghis --profile PROFILE doctor --json
-SSH_AUTH_SOCK="$HOME/.1password/agent.sock" ssh-add -L
+ssh-add -L
 ssh-keygen -lf "$HOME/.ssh/signing.pub" -E sha256
 ```
 
 核对 Agent socket、`.pub` 内容与 fingerprint 对应同一把 key，并确认 signing program 路径可执行。Agent 公钥可列出不代表私钥已解锁或 1Password 已授权。HTTPS push 成功但 SSH signing commit 失败是正常的独立边界。
 
-SSH remote 需要 Host alias、ProxyJump 或 user SSH config 时，受限 `one-password`/`managed` mode 会故意失败或无法使用这些设定。改成 `external` 并自行保障 Agent/key 选择，或简化远端拓扑；不要削弱受限 mode 的 `-F /dev/null`/IdentityAgent 限制来临时拼接配置。
+远程开发使用 `forwarded-agent` 时，先验证本地 SSH client 使用 `ssh -A` 或 `ForwardAgent yes`，远端 sshd 允许 `AllowAgentForwarding yes`，再在远端只做状态检查：
 
+```sh
+printf 'SSH_AUTH_SOCK=%s\\n' "${SSH_AUTH_SOCK:+available}"
+ssh-add -L
+ghis --profile PROFILE doctor --json
+```
+
+forwarded-agent 只使用当前会话的 `SSH_AUTH_SOCK`，不应把本地 `~/.1password/agent.sock` 路径写到远端配置。socket 缺失、Agent 不可达、没有 identities 或 fingerprint 不匹配时应停止，不要用另一把 key 回退。多跳 SSH、VS Code Remote 和容器需要逐层检查 forwarding；完整信任边界见 [Remote Development and Agent Forwarding](Remote-Development-and-Agent-Forwarding)。
+
+排查具体 push/fetch 的 SSH 误判时，区分 fetch URL 与 push URL：
+
+```sh
+git remote -v
+git remote get-url --all origin
+git remote get-url --push --all origin
+git config --get remote.pushDefault
+git config --get-regexp '^branch\\..*\\.pushRemote$'
+```
+
+`pushurl`、`pushDefault`、branch push remote 和 `insteadOf`/`pushInsteadOf` 都可能使实际目标不同于 `origin`。不要把包含 token/userinfo 的 raw URL 复制到日志；只报告 host、transport 和脱敏 fingerprint。
+
+核对 Agent socket、`.pub` 内容与 fingerprint 对应同一把 key，并确认 signing program 路径可执行。Agent 公钥可列出不代表私钥已解锁或 1Password 已授权。HTTPS push 成功但 SSH signing commit 失败是正常的独立边界。
+
+SSH remote 需要 Host alias、ProxyJump 或 user SSH config 时，受限 `one-password`/`managed` mode 会故意失败或无法使用这些设定。改成 `external` 并自行保障 Agent/key 选择，或简化远端拓扑；不要削弱受限 mode 的 `-F /dev/null`/IdentityAgent 限制来临时拼接配置。
 GitHub 上签名显示未验证时，先核对本地 key，再按账户确认它是对应账号的 **Signing Key**。默认 doctor 不访问 GitHub key API；需要在线确认时显式请求检查。不要将 signing key 因为 `.keys` 等认证 key 分发流程而复用为 Authentication Key。
 
 ## 5. Shell integration and bypass behavior

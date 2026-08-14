@@ -40,9 +40,10 @@ Wiki 只保留概念、边界、复杂场景和排障策略。不要重新搬运
 | 改动 | Wiki 页面 |
 | --- | --- |
 | resolution、rules、worktree、XDG、fragment | [Architecture](Architecture)、[Advanced Scenarios](Advanced-Scenarios) |
-| tokens、helper、host validation、SSH、signing、hook/bypass | [Security Boundaries](Security-Boundaries) |
-| doctor 字段、故障策略、shell/agent 操作建议 | [Troubleshooting](Troubleshooting) |
+| tokens、helper、host validation、SSH、signing、hook/bypass | [Security Boundaries](Security-Boundaries)、[Remote Development and Agent Forwarding](Remote-Development-and-Agent-Forwarding) |
+| doctor 字段、故障策略、shell/agent 操作建议、forwarded socket | [Troubleshooting](Troubleshooting)、[Remote Development and Agent Forwarding](Remote-Development-and-Agent-Forwarding) |
 | scope 或用户可见安全承诺 | [Home](Home) 与以上关联页 |
+| fetch/push target、多个 remote、pushurl、URL rewrite | [Security Boundaries](Security-Boundaries)、[Advanced Scenarios](Advanced-Scenarios)、[Troubleshooting](Troubleshooting) |
 
 GitHub Wiki internal links 使用 page slug：`[Architecture](Architecture)`、`[Security Boundaries](Security-Boundaries)`。避免相对 `.md` URL、仓库路径和锚点大小写猜测；外部仓库文件使用 GitHub UI 可解析的 `../README` 或明确的完整 URL。页面重命名时同时更新所有 inbound links。
 

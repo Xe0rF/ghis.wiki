@@ -9,6 +9,7 @@
 - [Architecture](Architecture)：Profile 解析、Git 持久化和 credential/SSH 执行路径。
 - [Security Boundaries](Security-Boundaries)：token、SSH、签名、hook 与明确绕过的安全模型。
 - [Advanced Scenarios](Advanced-Scenarios)：规则、worktree、XDG、自建 Enterprise、非 Git 目录和 AI coding agent 集成。
+- [Remote Development and Agent Forwarding](Remote-Development-and-Agent-Forwarding)：远程开发、SSH Agent forwarding、1Password 边界和 forwarded signing。
 - [Troubleshooting](Troubleshooting)：先观察、再修复的排障路径。
 - [Maintainer Guide](Maintainer-Guide)：维护、测试、发布边界。
 

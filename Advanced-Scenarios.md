@@ -36,7 +36,22 @@ Profile `host` 可使用 GitHub Enterprise Server，例如 `git.company.test` �
 
 可用同一 Profile 的受限 SSH 或仅启用 commit signing；两者并不互相要求。1Password SSH Agent 提供公钥并经由自身授权私钥操作，`op-ssh-sign` 是可选 Git signing program，均不需要 `op` CLI。建议分开 Authentication Key 与 Signing Key，以便目的明确、撤销和审计。
 
+远程开发时可使用 [Remote Development and Agent Forwarding](Remote-Development-and-Agent-Forwarding) 的 `forwarded-agent` signing transport。它只消费 SSH 登录后当前会话的 `SSH_AUTH_SOCK`，不把本地 socket 路径写入远端，不传输私钥，也不自动启用 `ForwardAgent`。本地 SSH client、远端 sshd、VS Code Remote 或容器链路必须由用户分别配置和验证。
+
 受限 mode 不加载用户 SSH config。依赖 Host alias、跳板机或复杂 ProxyJump 时使用 `external`，再以自己的 SSH config 管理认证边界；不要期待 ghis 的受限 mode 同时提供这些功能。
+
+## Multiple remotes and push URLs
+
+`gh` 的仓库上下文使用 fetch URL；Git push 可以使用 `remote.<name>.pushurl`、`remote.pushDefault` 或 `branch.<name>.pushRemote`。因此排查具体操作时，先区分：
+
+```sh
+git remote -v
+git config --get remote.pushDefault
+git config --get-regexp '^branch\\..*\\.pushRemote$'
+git config --get-regexp '^remote\\..*\\.pushurl$'
+```
+
+一个 remote 可以有多个 push URL，Git 可能依次访问全部地址；URL rewrite（`insteadOf`/`pushInsteadOf`）还会改变实际生效的 transport。ghis 对实际 push/fetch 操作逐个检查有效目标；无法确认目标时保持保守状态，不把 `origin` 当作安全依据。fetch context 与 push target 必须分别与 Profile host 核对。
 
 ## Agentic integration: context, not delegated authority
 
