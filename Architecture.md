@@ -7,7 +7,7 @@
 1. **用户配置**：XDG `config.toml` 保存 Profile、规则与 behavior；可用 `--config`/`GHIS_CONFIG` 选择一份完整替代配置，不会与默认配置合并。
 2. **仓库发现与解析**：通过 Git 本身查询 `git-dir`、common dir、worktree 和 remote，而非靠目录猜测。Profile 按显式选择、绑定、规则、唯一 owner/login、默认值的顺序解析。
 3. **Git 持久化**：绑定写入 Git 管理目录，生成受限权限的 Profile fragment；Git 自己通过 `includeIf.gitdir` 加载姓名、邮箱、可选 SSH 命令与签名设置。
-4. **执行适配器**：zsh 函数把普通 `git`/`gh` 交给 `ghis`。运行 Git 时安装本次主机范围 helper；运行 `gh` 时只向子进程注入当前 Profile 的 token 和 `GH_HOST`。
+4. **执行适配器**：zsh、bash、fish 和 PowerShell 7 函数把普通 `git`/`gh` 交给 `ghis`。运行 Git 时安装本次主机范围 helper；运行 `gh` 时只向子进程注入当前 Profile 的 token 和 `GH_HOST`。shell wrapper 只提供交互体验，Git fragment 和 credential helper 才是 IDE、CI、hook、submodule 等直接启动 Git 时的主要集成面。
 
 ```
 Profile / rules / behavior
@@ -50,6 +50,12 @@ fragment 位于配置目录而不是工作树，因而不会制造项目文件�
 对 `gh`，ghis 不调用 `gh auth switch`。它每次从 `gh auth token --hostname HOST --user LOGIN` 获取 token，清除继承的 GitHub token/host 环境变量，再只在该 `gh` 子进程中设置 `GH_HOST` 与 `GH_TOKEN`（GitHub.com/Enterprise Cloud）或 `GH_ENTERPRISE_TOKEN`（自建 GHES）。目标 URL、`--hostname`、`--repo`/`-R`、`GH_REPO` 与当前 remote 会在取 token 前进行主机一致性检查；无法可靠判断的 alias 或 extension 被拒绝。
 
 SSH transport 与 commit signing 可独立配置。`external` 沿用用户 OpenSSH；`one-password` 和 `managed` 将连接限制到指定 Agent/public key，并忽略用户 SSH config、连接复用和继承的 `GIT_SSH*` 覆盖。详见 [Security Boundaries](Security-Boundaries)。
+
+## Platform and shell boundaries
+
+Linux and macOS use the XDG-style configuration, cache and state directories; Windows maps these roles to `APPDATA` and `LOCALAPPDATA` while still honoring an explicit `--config`. The four directory roles remain separate so a container can mount configuration/fragments read-only while keeping cache and state independent. A mounted `~/.config/gh` is not implied and may expose authentication state; prefer container-local login or an explicitly injected short-lived CI credential.
+
+PowerShell integration targets PowerShell 7 (`pwsh`) and its current-user/current-host profile. Windows PowerShell 5.1 is not an automatic installation target. Windows agent launchers do not use unsafe batch `%*` forwarding; when a transparent argv-safe launcher is unavailable, ghis fails closed and asks the user to invoke the target CLI directly. BSD and other Unix systems reuse portions of the Unix core but remain experimental until real runtime and package evidence exists.
 
 ## Hooks are a residual guard, not the wrapper
 
