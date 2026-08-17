@@ -1,32 +1,47 @@
-# Remote Development and SSH Agent Forwarding
+# 远程开发与 SSH Agent 转发
 
-## What `forwarded-agent` means
+## `forwarded-agent` 是什么
 
-`forwarded-agent` is for a Git working session on a remote host. The private key remains in the local SSH Agent (for example, 1Password); the remote host receives only an SSH Agent protocol socket.
+`forwarded-agent` 用于远程主机上的 Git 工作会话。
 
-The connection flow is:
+私钥保留在本地 SSH Agent 中，例如 1Password。远端只获得 SSH Agent 协议 socket。
 
 ```text
-remote Git/OpenSSH
-  -> remote SSH_AUTH_SOCK
+远端 Git/OpenSSH
+  -> 远端 SSH_AUTH_SOCK
   -> SSH Agent forwarding channel
-  -> local 1Password SSH Agent
-  -> local approval and private-key operation
+  -> 本地 1Password SSH Agent
+  -> 本地批准并执行私钥操作
 ```
 
-The remote host does not receive the private key. It can still ask the forwarded Agent to authenticate or sign while the SSH session is active, so forwarding must only be enabled for hosts and processes you trust.
+远端不会收到私钥。
 
-`ghis` does not implement a private-key relay, export, synchronization service, or custom RPC. It also does not approve 1Password requests on the user's behalf.
+但在 SSH 会话存续期间，受信任的远端进程仍可以请求 Agent 进行认证或签名。因此，只能向可信主机和进程启用 forwarding。
 
-## Prerequisites
+`ghis` 不实现：
 
-The local SSH client must request forwarding, either temporarily:
+- 私钥中继；
+- 私钥导出或同步；
+- 自定义 RPC；
+- 代替用户批准 1Password 请求。
+
+## 前提条件
+
+逐项确认以下条件：
+
+- [ ] 本地 SSH client 请求 forwarding；
+- [ ] 远端 SSH server 允许 forwarding；
+- [ ] 本地 Agent 正在运行并已解锁；
+- [ ] Agent 暴露当前 Profile 预期的公钥；
+- [ ] VS Code Remote、容器、跳板机和多跳链路的每一层都能访问有效 socket。
+
+临时启用：
 
 ```sh
 ssh -A user@remote-host
 ```
 
-or in `~/.ssh/config`:
+也可以写入 `~/.ssh/config`：
 
 ```sshconfig
 Host remote-dev
@@ -35,20 +50,26 @@ Host remote-dev
     ForwardAgent yes
 ```
 
-The remote SSH server must permit forwarding with `AllowAgentForwarding yes`. `ghis` does not modify the local SSH client configuration or the remote `sshd_config`.
+远端 `sshd_config` 必须允许：
 
-The local Agent must be running, unlocked, and expose the Profile's expected public key. 1Password approval still happens locally. For VS Code Remote, containers, jump hosts, or multiple SSH hops, verify forwarding at every boundary; the first SSH connection does not guarantee that a later container or hop has a usable socket.
+```text
+AllowAgentForwarding yes
+```
 
-After login, OpenSSH normally creates a temporary remote socket and sets `SSH_AUTH_SOCK`. Check only whether it works; do not publish the socket path:
+`ghis` 不修改本地 SSH client 配置，也不修改远端 `sshd_config`。
+
+登录后，OpenSSH 通常会创建临时远端 socket，并设置 `SSH_AUTH_SOCK`。
+
+只检查 socket 是否可用，不要公开其路径：
 
 ```sh
 printf 'SSH_AUTH_SOCK=%s\n' "${SSH_AUTH_SOCK:+available}"
 ssh-add -L
 ```
 
-## ghis behavior
+## ghis 行为
 
-A Profile can select the transport explicitly:
+Profile 可以显式选择 transport：
 
 ```toml
 [profiles.work.signing]
@@ -58,30 +79,42 @@ signing_key = "/home/user/.ssh/work-signing.pub"
 fingerprint = "SHA256:example"
 ```
 
-For this transport, ghis:
+| 行为 | `forwarded-agent` 的处理 |
+| --- | --- |
+| socket | 只读取当前进程非空的 `SSH_AUTH_SOCK` |
+| key 选择 | 要求显式 public key 或 fingerprint |
+| key 校验 | 精确比较，不自动选择唯一但未配置的 key |
+| 本地 socket | 不搜索 Profile 配置的 authentication socket 或本地 1Password 路径 |
+| 环境 | 不生成 `IdentityAgent`，不替换 `SSH_AUTH_SOCK` |
+| signing program | 不发现或写入本地 `op-ssh-sign` 路径 |
+| 显式 program | 只有远端可用时才使用 |
+| 未配置 program | 使用远端 Git/OpenSSH 默认 SSH signing 实现 |
 
-- reads only the current process's non-empty `SSH_AUTH_SOCK`;
-- requires an explicit public-key or fingerprint selector;
-- compares the Agent's public key/fingerprint exactly and never selects an unconfigured single key;
-- does not search Profile-configured authentication sockets or local 1Password socket paths;
-- does not generate `IdentityAgent` or replace `SSH_AUTH_SOCK`;
-- does not discover or write a local `op-ssh-sign` path;
-- uses an explicitly configured remote signing program only when that program is available;
-- when `program` is omitted, lets the remote Git/OpenSSH installation provide its default SSH signing implementation.
+以下情况会停止 signing，不会回退到另一身份：
 
-Missing socket, unavailable Agent, empty Agent, missing selector, key mismatch, or an explicitly configured but unavailable signer stops a signing operation rather than falling back to another identity.
+- socket 缺失；
+- Agent 不可用或为空；
+- selector 缺失；
+- key 不匹配；
+- 显式配置的 signer 不可用。
 
-`local-agent` remains the default for old configurations. It keeps the existing local socket and 1Password discovery behavior and is not interchangeable with `forwarded-agent`.
+`local-agent` 仍是旧配置的默认值。它保留本地 socket 和 1Password 发现行为，不能与 `forwarded-agent` 混用。
 
-## Authentication and signing are separate
+## 认证与签名相互独立
 
-The key used to authenticate a Git SSH connection and the key used to sign a commit may be different. A successful `git push` therefore does not prove that the expected commit-signing key is available. Configure and verify the signing public material or fingerprint separately.
+连接 Git SSH remote 使用的 Authentication Key，可能不同于 commit 使用的 Signing Key。
 
-A forwarded Agent can be used for both activities, but ghis still validates the signing selector before a signed commit. It never assumes that the first or only Agent key is correct.
+因此，`git push` 成功并不能证明预期 Signing Key 可用。
 
-## Failure diagnosis
+请分别配置并验证 signing public material 或 fingerprint。
 
-Use read-only checks on the remote:
+一个 forwarded Agent 可以同时用于认证和签名，但 ghis 仍会在签名 commit 前校验 signing selector。
+
+它不会假定 Agent 中第一把或唯一一把 key 就是正确身份。
+
+## 故障诊断
+
+在远端使用只读检查：
 
 ```sh
 ghis --profile work doctor --json
@@ -90,10 +123,32 @@ git config --show-origin --get user.signingKey
 git config --show-origin --get gpg.ssh.program
 ```
 
-Do not paste private keys, Agent contents beyond the necessary public fingerprint, tokens, or raw remote URLs into tickets or logs. If `SSH_AUTH_SOCK` is unavailable, reconnect with forwarding enabled or ask the server administrator to check `AllowAgentForwarding`; do not point a remote Profile at a local-only 1Password socket.
+不要把以下内容粘贴到 issue 或日志：
 
-## Trust and lifecycle
+- 私钥；
+- 超出必要 fingerprint 的 Agent 内容；
+- token；
+- 原始 remote URL；
+- `SSH_AUTH_SOCK` 的实际路径。
 
-Forwarding ends with the SSH session. A new session can have a different temporary socket, Agent contents, or local approval state. ghis therefore evaluates the current environment at operation time and does not persist the socket path.
+如果 `SSH_AUTH_SOCK` 不可用：
 
-Disconnect forwarding, use a separate bot key, or use a workload identity for unattended CI and service accounts. A personal 1Password Agent with forwarding is intended for an interactive, trusted remote-development session, not a general-purpose server secret store.
+1. 使用 forwarding 重新连接；
+2. 请服务器管理员检查 `AllowAgentForwarding`；
+3. 不要把远端 Profile 指向仅存在于本机的 1Password socket。
+
+## 信任与生命周期
+
+forwarding 随 SSH 会话结束。
+
+新会话可能拥有不同的：
+
+- 临时 socket；
+- Agent 内容；
+- 本地批准状态。
+
+因此，ghis 在每次操作时检查当前环境，不持久化 socket 路径。
+
+无人值守的 CI 和服务账号应使用独立 bot key 或 workload identity。
+
+个人 1Password Agent forwarding 适合交互式、可信的远程开发会话，不是通用服务器 secret store。
