@@ -45,7 +45,7 @@ worktree-local Git config              └── 包装器：gh token / 主机�
 
 规则的所有已填写条件必须同时匹配。只比较最高 `priority`；同一级指向不同 Profile 时保持歧义，不随机选择。
 
-`auto_bind = true` 只会持久化唯一规则命中的结果。显式选择、owner/login 推断和默认 Profile 不会偷偷改写仓库。
+`auto_bind = true` 只会持久化唯一规则命中的结果。显式选择、owner/login 推断和默认 Profile 都不会改写仓库。
 
 规则可以使用：
 

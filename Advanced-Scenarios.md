@@ -152,17 +152,14 @@ Claude Code Hook 和 Codex developer instructions 可以在任务或会话开始
 1. 先检查当前目录、仓库和 Profile；
 2. 在 commit、push 或 `gh` 写操作前重新确认。
 
-此集成只提供主动上下文，不提供额外权限。
+此集成只用于减少误操作，不授予 Agent 身份切换权限。
 
-- 只投喂最小化的本地身份和工作流提示。
+- 只提供最小化的本地身份和工作流提示，不提供额外工具、网络访问或账户授权。
 - 不把 token、私钥、完整凭据助手、SSH command 或机密 Git 配置放入 prompt。
 - 不是 MCP server、skill 或联网文档检索层。
-- Agent 不通过 ghis 获得额外工具、网络访问或账户授权。
 - 诊断应在需要时即时执行 `ghis status --json`、`ghis doctor --json` 和只读 Git 查询。
 - 输出可能含路径和账号元数据，应按项目数据规则最小化传播。
 - `GHIS_BYPASS=1` 是明确绕过，不是修复 Profile、host 或 Agent 失配的默认办法。
 - Profile 解析或主机校验失败时，Agent 应展示诊断、请求决定或停止。
 
-这是一种防错的人机接口，不是自动授予 Agent 身份切换能力的控制平面。
-
-相关强制执行仍来自 Git 持久化设置和本地 shim。安全边界见 [Security Boundaries](Security-Boundaries)。
+此集成不替代强制执行。强制执行仍来自 Git 持久化设置和本地 shim。安全边界见 [Security Boundaries](Security-Boundaries)。

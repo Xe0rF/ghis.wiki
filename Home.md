@@ -29,7 +29,7 @@
 | [Troubleshooting](Troubleshooting) | 先观察、再修改的排障流程 |
 | [Maintainer Guide](Maintainer-Guide) | 维护、测试、发布和文档边界 |
 
-## 心智模型
+## 核心概念
 
 一个 **Profile** 可以包含：
 
