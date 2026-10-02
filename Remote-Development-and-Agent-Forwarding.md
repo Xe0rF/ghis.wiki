@@ -149,6 +149,8 @@ forwarding 随 SSH 会话结束。
 
 因此，ghis 在每次操作时检查当前环境，不持久化 socket 路径。
 
+`credential_mode` 为 `command` 时，取件命令依赖的凭据存储同样受此约束。该命令每次凭据查询时运行一次，因此它看到的是当前会话的状态：远端未解锁、无头环境不可用时都会失败，而 ghis 会据此停止凭据查询。无人值守环境不应依赖个人 Agent 或个人 CLI 登录。
+
 无人值守的 CI 和服务账号应使用独立 bot key 或 workload identity。
 
 个人 1Password Agent forwarding 适合交互式、可信的远程开发会话，不是通用服务器 secret store。

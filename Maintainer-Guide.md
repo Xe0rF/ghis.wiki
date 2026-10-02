@@ -39,9 +39,10 @@ Shell glue 必须保持小而直接：
    - 无 token、缺少 Agent/key 时不能改用默认或全局账号。
 
 2. **精确限定凭据**
-   - HTTPS 凭据助手按 Profile host + login 生效。
-   - 继承的凭据助手链必须清空。
+   - HTTPS 凭据助手按 Profile host + credential username 生效。
+   - ghis 接管凭据时，继承的凭据助手链必须清空。
    - `gh` token 只进入单个子进程，并且先验证目标 host。
+   - `command` 模式的取件命令以 argv 传递，不经过 shell。
 
 3. **仓库状态具有权威性**
    - worktree-local `ghis.profile` 是事实来源。
@@ -55,6 +56,11 @@ Shell glue 必须保持小而直接：
    - 凭据助手正文、header、SSH command、私钥、token 和 inline public key material 必须脱敏。
    - 控制字符不能进入可渲染诊断。
 
+6. **尊重 passthrough 的责任转移**
+   - `passthrough` 是用户主动声明的：不再写入凭据配置，包括第 2 条要求的那个空值重置。
+   - 补上那一行等于取消该模式，不得当作缺陷修复。
+   - 相应地，命令行的凭据助手覆盖检查对该模式放宽；`manage` 与 `command` 仍然拒绝。
+
 ## 测试行为，而非实现
 
 安全相关改动至少覆盖同层级行为。
@@ -63,10 +69,10 @@ Shell glue 必须保持小而直接：
 | --- | --- |
 | 解析 | 规则优先级、歧义、host 规范化、Enterprise 端口、失效绑定、非仓库行为 |
 | 仓库 | 主 worktree 与 linked worktree 隔离、裸仓库配置、多个 `--config` 的配置片段隔离 |
-| HTTPS | 凭据助手链重置、错误 host/login/token 的 `quit`、header 和 URL credential 绕过拒绝 |
+| HTTPS | 凭据助手链重置、错误 host/username/token 的 `quit`、header 和 URL credential 绕过拒绝；`passthrough` 不写入助手也不清空继承链，`command` 取件成功与失败 |
 | `gh` | token 获取前校验 `--repo`、`--hostname`、URL、`GH_REPO`、fetch remote 和 alias/extension |
 | SSH | managed 模式清除 `GIT_SSH*`、限定 Agent/key；`external` 保持系统行为 |
-| 绕过 | 包装器、`GHIS_BYPASS=1`、`command git`/`gh`、绝对路径和 named 钩子的差异 |
+| 绕过 | 包装器、`GHIS_BYPASS=1`、`command git`/`gh`、绝对路径和 named 钩子的差异；命令行凭据助手覆盖在 `passthrough` 下放行、在 `manage` 与 `command` 下拒绝 |
 | 诊断 | doctor、text、JSON、TUI 的脱敏和控制字符清理 |
 
 测试必须使用：

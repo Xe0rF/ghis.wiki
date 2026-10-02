@@ -112,6 +112,28 @@ GHIS_BYPASS=1 git config --show-origin --get-all http.https://HOST.extraHeader
 
 绑定 Profile 的首个空值用于重置继承链。未绑定仓库和其他 host 不受它保护。
 
+### passthrough 仓库推送失败
+
+ghis 在联网操作前会提示 `credential_mode 为 passthrough`。看到这行说明凭据由仓库自己负责，ghis 没有写入任何助手：
+
+```sh
+GHIS_BYPASS=1 git config --show-origin --get-all credential.https://HOST.helper
+```
+
+该命令没有输出是预期结果，不是配置缺失。此时应检查该仓库实际使用的凭据来源，例如全局 helper、SSH key 或环境变量。继承链里的 helper 可能指向另一个账号。
+
+### command 模式取件失败
+
+`doctor` 不执行 `credential_command`。手工运行该命令，确认它能单独输出 token：
+
+```sh
+ghis profile show PROFILE
+```
+
+常见原因：外部凭据存储未解锁（例如 `op` 需要先登录）、命令不在 `PATH`、或命令输出为空。命令必须只输出 token 本身，不要附带日志。该命令失败时 ghis 会停止凭据查询，不会回退到终端提示。
+
+不要把命令输出粘贴到 issue 或日志。
+
 ## 4. 诊断 SSH、1Password 与签名故障
 
 **目标：**确认 Agent、key、fingerprint 和 signing program 对应同一身份。

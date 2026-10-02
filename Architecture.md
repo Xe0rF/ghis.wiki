@@ -63,7 +63,7 @@ worktree-local Git config              └── 包装器：gh token / 主机�
 
 - `ghis.profile`；
 - `includeIf.gitdir`；
-- 当前 Profile host 的凭据助手；
+- 当前 Profile host 的凭据助手，`passthrough` 除外；
 - 可用的 named 钩子。
 
 主仓库和每个 linked worktree 可以使用不同 Profile，互不覆盖。
@@ -95,13 +95,27 @@ worktree-local Git config              └── 包装器：gh token / 主机�
 
 绑定仓库的凭据助手精确对应 Profile host。
 
-执行顺序是：
+`credential_mode` 为 `manage` 与 `command` 时，执行顺序是：
 
 1. 先用空值截断继承的凭据助手链；
 2. 再调用 ghis 凭据助手；
-3. 只在 HTTPS、host、login 和 token 都匹配时响应。
+3. 只在 HTTPS、host、credential username 和 token 都匹配时响应。
 
 否则返回 `quit=true`，不继续询问其他凭据助手，也不弹出认证提示。
+
+`credential_mode` 为 `passthrough` 时不执行上述任何一步，仓库保留自身的凭据配置。
+
+### 取件来源
+
+`manage` 通过以下命令取得 token：
+
+```sh
+gh auth token --hostname HOST --user LOGIN
+```
+
+`command` 改为执行 Profile 的 `credential_command`，逐项传递 argv，不经过 shell。命令失败或无输出时同样返回 `quit=true`。
+
+两种方式都先清除继承的 GitHub CLI 环境变量，避免宿主的 token 覆盖结果。配置与实现细节见 [Security Boundaries](Security-Boundaries)。
 
 ### `gh`
 
@@ -143,6 +157,8 @@ Windows 将这些角色映射到 `APPDATA` 和 `LOCALAPPDATA`，同时支持显�
 四类目录保持分离，因此容器可以只读挂载配置和配置片段，同时让缓存、状态各自独立。
 
 不要默认挂载 `~/.config/gh`。它可能暴露认证状态。优先在容器内登录，或显式注入短期 CI 凭据。
+
+`command` 模式在容器里需要对应的外部凭据存储，而不只是 `gh` 的 keyring。挂载凭据存储会扩大容器的影响范围，应与注入短期 CI 凭据一并评估。
 
 PowerShell 集成面向 PowerShell 7（`pwsh`）的当前用户/当前主机 Profile。Windows PowerShell 5.1 不属于自动安装目标。
 

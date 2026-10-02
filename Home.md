@@ -33,10 +33,11 @@
 
 一个 **Profile** 可以包含：
 
-- GitHub 主机和 login；
+- 主机和 login；
 - Git 提交姓名和邮箱；
 - SSH transport；
-- SSH commit signing 设置。
+- SSH commit signing 设置；
+- 凭据模式。
 
 解析顺序是：
 
@@ -49,9 +50,11 @@
 
 > 失效的显式选择或仓库绑定会停止操作，不会静默回退到另一个账号。
 
+默认 Profile 只作用于主机与其一致或没有 remote host 的仓库。远端在其他主机的仓库不会回退到它，否则会把一个 forge 的身份套到另一个 forge 上。
+
 仓库绑定决定“选谁”。
 
-Git 配置片段、主机范围的 HTTPS 凭据助手，以及 Git named 钩子决定“怎样执行”。
+Git 配置片段、主机范围的 HTTPS 凭据助手，以及 Git named 钩子决定“怎样执行”。凭据助手由 `credential_mode` 决定是否写入，详见 [Security Boundaries](Security-Boundaries)。
 
 因此，直接启动的 Git 仍能获得持久化身份保护；Shell 包装器则负责交互体验、`gh` token 注入、提示和目标主机校验。
 
@@ -69,6 +72,8 @@ Git 配置片段、主机范围的 HTTPS 凭据助手，以及 Git named 钩子�
 - GitHub 账户设置。
 
 Profile 的 `host` 可以是 `github.com`、Enterprise Cloud 或 GitHub Enterprise Server。非默认端口也属于 host 的一部分。
+
+ghis 也可以为其他 forge 管理提交身份。ghis 无法凭主机名区分 GitHub Enterprise 与 GitLab 或 Gitea，凭据由 `passthrough` 或 `command` 模式显式指定，见 [Advanced Scenarios](Advanced-Scenarios)。
 
 普通非 Git 目录没有仓库绑定、规则上下文或 remote。其他 Git 服务、跨主机 submodule 和用户自行指定的认证方式，继续使用各自的 Git/SSH 配置。
 

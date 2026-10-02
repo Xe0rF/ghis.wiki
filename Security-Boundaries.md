@@ -4,34 +4,56 @@
 
 `ghis` 的目标是让显示身份与实际 Git/`gh` 身份一致。
 
-Profile 已选但凭据不可用时，ghis 会 fail closed。
+Profile 已选且 ghis 接管凭据时，凭据不可用会 fail closed。声明 `passthrough` 的 Profile 例外，见下文。
 
 ghis 不会：
 
 - 保存 GitHub token、私钥或 1Password secret；
+- 保存 `command` 模式命令输出的 token；
 - 上传 SSH key；
 - 改写 remote；
 - 替代系统级进程隔离、core dump 或终端安全；
 - 代替 Git 全局配置审计；
 - 修改 GitHub 账户设置。
 
-长期 token 由 `gh` 的凭据存储负责。ghis 的配置、缓存、状态、日志和命令行参数不含 token。
+长期 token 由 `gh` 的凭据存储负责，或由 `command` 模式所指定的外部凭据存储负责。ghis 的配置、缓存、状态、日志和命令行参数不含 token；`credential_command` 存的是取件命令，不是凭据本身。
 
 内存中的 token buffer 会尽量清零，但这不是对恶意同机进程的保证。
 
 ## HTTPS 凭据边界
 
-绑定仓库会为 Profile 的 GitHub host 安装专用凭据助手。
+Profile 的 `credential_mode` 决定 HTTPS 凭据由谁提供。身份与签名不受它影响，三种模式下都由 ghis 管理。
 
-它先写空凭据助手，清除 system/global 继承链。
+| 模式 | 写入专用凭据助手 | 清空继承链 | token 来源 | 取不到凭据时 |
+| --- | --- | --- | --- | --- |
+| `manage` | 是 | 是 | `gh auth token` | 停止 |
+| `passthrough` | 否 | 否 | 不参与 | 不适用 |
+| `command` | 是 | 是 | Profile 指定的命令 | 停止 |
 
-凭据助手只接受同时满足以下条件的请求：
+`manage` 与 `command` 写入完全相同的助手字符串。差异只在助手进程内部：前者向 `gh` 索取，后者执行 Profile 的 `credential_command`。`unbind` 与 `doctor` 识别助手时不需要区分模式。
+
+`command` 的命令以 argv 形式保存，逐项传给子进程，不经过 shell。执行前先清除继承的 `GH_TOKEN` 等 GitHub CLI 变量。命令输出即 token，去除首尾空白后由 ghis 配上 username 返回给 Git。命令失败或无输出时停止，行为与 `manage` 相同。
+
+### passthrough 放弃的保证
+
+`passthrough` 不写入任何凭据配置，**包括 `manage` 用于截断继承链的那个空值**。因此 Git 会使用 system/global 配置继承来的凭据助手。
+
+这是有意的责任转移，不是缺陷。该模式的含义是：这个仓库的凭据由用户自己负责。ghis 不参与解析，也不会因为取不到凭据而中止操作。
+
+两个后果需要用户知晓：
+
+- 继承链里的 helper 可能指向另一个账号，ghis 不再检查这一点；
+- 命令行的凭据助手覆盖检查对该模式放宽。`manage` 与 `command` 仍然拒绝，理由是它们需要防止凭据被绕过，而 `passthrough` 没有 ghis 管理的凭据可供绕过。
+
+### 凭据助手接受的请求
+
+安装专用助手的模式只接受同时满足以下条件的请求：
 
 | 条件 | 不满足时 |
 | --- | --- |
 | 使用 HTTPS | 拒绝 |
 | host 与 Profile 匹配 | 拒绝 |
-| Git 提供的 username 与 Profile login 匹配 | 拒绝 |
+| Git 提供的 username 与 Profile 的 credential_username 匹配 | 拒绝 |
 | 能取得所选账号 token | 拒绝 |
 
 失败以 `quit=true` 结束 Git 的凭据查询，防止静默落到另一凭据助手或另一个账号。
