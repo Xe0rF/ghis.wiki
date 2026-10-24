@@ -93,7 +93,19 @@ GHIS_BYPASS=1 gh auth status --hostname HOST
 gh auth login --hostname HOST
 ```
 
+包装后的 `gh` 直接执行 `auth login`、`logout`、`switch`、`refresh`：不取 token，只清除继承的 token 变量并设置 `GH_HOST`，所以上面的修复命令在 wrapper 下可以直接运行。
+
 不要把 `gh auth token` 输出写入 remote URL 或文本记录。
+
+`gh auth refresh` 只作用于当前活动账号。需要新增 scope 时，先切换到 Profile 对应的账号，刷新后再切回：
+
+```sh
+gh auth switch --hostname HOST --user LOGIN
+gh auth refresh --hostname HOST -s project
+gh auth switch --hostname HOST --user 原活动账号
+```
+
+活动账号与 Profile 不一致时，包装后的 `gh auth refresh` 会停止并给出这三步；ghis 不会替你切换账号。
 
 包装后的 `gh` 如果拒绝 alias、extension 或 host mismatch，说明目标在 token 注入前无法确认。
 

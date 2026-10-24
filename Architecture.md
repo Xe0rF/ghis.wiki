@@ -160,6 +160,8 @@ gh auth token --hostname HOST --user LOGIN
 
 无法可靠判断的 alias 或 extension 会被拒绝。
 
+`auth login`、`logout`、`switch`、`refresh` 需要修改 gh 的 keyring，因此不取 token：清除继承的 token 变量、设置 `GH_HOST` 后直接交给 gh。`refresh` 前会核对活动账号，与 Profile 不一致时停止。
+
 ### SSH transport 与 commit signing
 
 两者可以独立配置。
