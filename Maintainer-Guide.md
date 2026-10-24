@@ -77,7 +77,7 @@ Shell glue 必须保持小而直接：
 | HTTPS | 凭据助手链重置、错误 host/username/token 的 `quit`、header 和 URL credential 绕过拒绝；`none` 写入同一助手但返回 `quit=true`，`command` 取件成功与失败 |
 | 基线 | `gitconfig setup/uninstall` 幂等、只增删自己的 include、保留用户其他内容；未绑定仓库在基线安装后不能提交 |
 | 身份 | 全局/局部 `author.*` 与 `committer.*` 不能覆盖已绑定仓库的 Profile 身份 |
-| `gh` | token 获取前校验 `--repo`、`--hostname`、URL、`GH_REPO`、fetch remote 和 alias/extension |
+| `gh` | token 获取前校验 `--repo`、`--hostname`、URL、`GH_REPO`、fetch remote 和 alias/extension；位置参数只在仓库/条目操作数上参与目标推断，`project item-add --url` 与 `attestation --owner` 也参与校验 |
 | SSH | managed 模式清除 `GIT_SSH*`、限定 Agent/key；`external` 保持系统行为 |
 | 绕过 | 包装器、`GHIS_BYPASS=1`、`command git`/`gh`、绝对路径和 named 钩子的差异；命令行凭据助手覆盖在三种模式下都拒绝 |
 | 诊断 | doctor 的绝对归属判定与分层、text/JSON 脱敏、环境变量只报名字、SSH 差异只报键名和控制字符清理 |

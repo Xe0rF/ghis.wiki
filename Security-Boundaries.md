@@ -71,8 +71,11 @@ Profile 的 `credential_mode` 决定 HTTPS 凭据由谁提供。身份与签名�
 - `--hostname`；
 - `--repo`/`-R`；
 - API、PR、Issue、Gist URL；
+- `project item-add --url`；
 - `GH_REPO`；
 - 当前 fetch remote。
+
+位置参数只在仓库或条目类命令的首个操作数上参与 Profile 选择，例如 `repo clone` 的源仓库和 `pr view` 的 PR URL。`api` 的完整 URL 只提供 host；发布资产、clone 目标和 `attestation` 的 `oci://` 参数按内容处理，不会被当成仓库。
 
 GitHub.com、Enterprise Cloud 和自建 GHES 使用相应的 token 环境变量。
 
