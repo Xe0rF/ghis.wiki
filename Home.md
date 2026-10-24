@@ -54,9 +54,11 @@
 
 仓库绑定决定“选谁”。
 
-Git 配置片段、主机范围的 HTTPS 凭据助手，以及 Git named 钩子决定“怎样执行”。凭据助手由 `credential_mode` 决定是否写入，详见 [Security Boundaries](Security-Boundaries)。
+Git 配置片段、主机范围的 HTTPS 凭据助手，以及 Git named 钩子决定“怎样执行”。三种 `credential_mode` 都写入同一个助手，差别只在取件来源（`none` 直接拒绝），详见 [Security Boundaries](Security-Boundaries)。
 
 因此，直接启动的 Git 仍能获得持久化身份保护；Shell 包装器则负责交互体验、`gh` token 注入、提示和目标主机校验。
+
+`ghis gitconfig setup` 还会安装全局 Git 基线：只增加一条指向生成文件的 `include.path`，内容为 `user.useConfigOnly = true`。未绑定 Profile 的仓库因此不会用自动推断的身份提交。ghis 不修改或删除全局文件里的其他条目。
 
 ## 范围与非目标
 
@@ -68,12 +70,12 @@ Git 配置片段、主机范围的 HTTPS 凭据助手，以及 Git named 钩子�
 - 操作系统 keyring；
 - 1Password；
 - 系统级进程隔离；
-- Git 全局配置审计；
+- 自动删除或改写用户已有的 Git 配置（`doctor` 只读，修复命令由用户手动执行）；
 - GitHub 账户设置。
 
 Profile 的 `host` 可以是 `github.com`、Enterprise Cloud 或 GitHub Enterprise Server。非默认端口也属于 host 的一部分。
 
-ghis 也可以为其他 forge 管理提交身份。ghis 无法凭主机名区分 GitHub Enterprise 与 GitLab 或 Gitea，凭据由 `passthrough` 或 `command` 模式显式指定，见 [Advanced Scenarios](Advanced-Scenarios)。
+ghis 也可以为其他 forge 管理提交身份。ghis 无法凭主机名区分 GitHub Enterprise 与 GitLab 或 Gitea，凭据由 `command` 模式或 SSH 提供；不需要 HTTPS 凭据时使用 `none`，见 [Advanced Scenarios](Advanced-Scenarios)。
 
 普通非 Git 目录没有仓库绑定、规则上下文或 remote。其他 Git 服务、跨主机 submodule 和用户自行指定的认证方式，继续使用各自的 Git/SSH 配置。
 

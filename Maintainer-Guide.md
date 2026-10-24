@@ -40,7 +40,7 @@ Shell glue 必须保持小而直接：
 
 2. **精确限定凭据**
    - HTTPS 凭据助手按 Profile host + credential username 生效。
-   - ghis 接管凭据时，继承的凭据助手链必须清空。
+   - 所有 `credential_mode` 都写入同一助手的空值重置 + 助手字符串，继承的凭据助手链必须清空。
    - `gh` token 只进入单个子进程，并且先验证目标 host。
    - `command` 模式的取件命令以 argv 传递，不经过 shell。
 
@@ -56,10 +56,15 @@ Shell glue 必须保持小而直接：
    - 凭据助手正文、header、SSH command、私钥、token 和 inline public key material 必须脱敏。
    - 控制字符不能进入可渲染诊断。
 
-6. **尊重 passthrough 的责任转移**
-   - `passthrough` 是用户主动声明的：不再写入凭据配置，包括第 2 条要求的那个空值重置。
-   - 补上那一行等于取消该模式，不得当作缺陷修复。
-   - 相应地，命令行的凭据助手覆盖检查对该模式放宽；`manage` 与 `command` 仍然拒绝。
+6. **`none` 是拒绝，不是放行**
+   - `none` 写入与其他模式完全相同的空值重置和助手字符串；助手返回 `quit=true`。
+   - 不得把它实现成“保留继承链”，也不得在帮助文本或路由逻辑中放宽命令行凭据助手覆盖检查。
+   - 遇到解析或联网失败时，三种模式都不得回退到终端提示或另一个账号。
+
+7. **只拥有自己的全局条目**
+   - `gitconfig setup` 只增加一条指向 ghis 生成文件的 `include.path`；`uninstall` 用精确值只移除这一条。
+   - 不删除、不改写、不迁移用户已有的全局或 system 条目；`doctor` 的修复项只输出手动命令。
+   - Profile 片段同时固定 `user`、`author`、`committer`，避免局部 `user.*` 覆盖已绑定仓库。
 
 ## 测试行为，而非实现
 
@@ -69,11 +74,13 @@ Shell glue 必须保持小而直接：
 | --- | --- |
 | 解析 | 规则优先级、歧义、host 规范化、Enterprise 端口、失效绑定、非仓库行为 |
 | 仓库 | 主 worktree 与 linked worktree 隔离、裸仓库配置、多个 `--config` 的配置片段隔离 |
-| HTTPS | 凭据助手链重置、错误 host/username/token 的 `quit`、header 和 URL credential 绕过拒绝；`passthrough` 不写入助手也不清空继承链，`command` 取件成功与失败 |
+| HTTPS | 凭据助手链重置、错误 host/username/token 的 `quit`、header 和 URL credential 绕过拒绝；`none` 写入同一助手但返回 `quit=true`，`command` 取件成功与失败 |
+| 基线 | `gitconfig setup/uninstall` 幂等、只增删自己的 include、保留用户其他内容；未绑定仓库在基线安装后不能提交 |
+| 身份 | 全局/局部 `author.*` 与 `committer.*` 不能覆盖已绑定仓库的 Profile 身份 |
 | `gh` | token 获取前校验 `--repo`、`--hostname`、URL、`GH_REPO`、fetch remote 和 alias/extension |
 | SSH | managed 模式清除 `GIT_SSH*`、限定 Agent/key；`external` 保持系统行为 |
-| 绕过 | 包装器、`GHIS_BYPASS=1`、`command git`/`gh`、绝对路径和 named 钩子的差异；命令行凭据助手覆盖在 `passthrough` 下放行、在 `manage` 与 `command` 下拒绝 |
-| 诊断 | doctor、text、JSON、TUI 的脱敏和控制字符清理 |
+| 绕过 | 包装器、`GHIS_BYPASS=1`、`command git`/`gh`、绝对路径和 named 钩子的差异；命令行凭据助手覆盖在三种模式下都拒绝 |
+| 诊断 | doctor 的绝对归属判定与分层、text/JSON 脱敏、环境变量只报名字、SSH 差异只报键名和控制字符清理 |
 
 测试必须使用：
 

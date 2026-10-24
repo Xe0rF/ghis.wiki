@@ -91,13 +91,13 @@ SSH signing key 在 GitHub 端的登记属于账户操作。默认 `doctor` 不�
 
 非 GitHub remote、file remote、没有 owner/repo 形状的 URL，以及跨主机 submodule，不会自动成为 GitHub Profile 的认证目标。
 
-ghis 只为 Profile 的精确 HTTPS host 安装凭据助手，且仅在该 Profile 接管凭据时。其他服务继续使用自己的凭据/SSH 配置。
+ghis 只为 Profile 的精确 HTTPS host 安装凭据助手；所有 `credential_mode` 都写入同一助手，`none` 会拒绝请求。其他服务继续使用自己的凭据/SSH 配置。
 
 ## 非 GitHub forge
 
 ghis 可以为其他 forge 管理提交身份。但它不能凭主机名区分 GitHub Enterprise 与 GitLab 或 Gitea，两者都是"一个非 github.com 的 HTTPS 主机"。因此模式由用户显式选择，不由 ghis 推断。
 
-传输走 SSH 时选择 `passthrough`。ghis 管理姓名、邮箱和签名，认证交给 SSH key 与 Agent，仓库配置不写入凭据助手。
+传输走 SSH 时选择 `none`。ghis 管理姓名、邮箱和签名，认证交给 SSH key 与 Agent。仓库仍会写入与其他模式相同的助手和空值重置，但 helper 以 `quit=true` 拒绝任何 HTTPS 凭据请求，不会退回全局 helper 或终端提示。
 
 需要 ghis 参与多账号切换时选择 `command`，并为每个账号配置各自的取件命令。此时传输必须是 HTTPS：SSH 的 key 选择由 Agent 按主机完成，无法按账号切换。
 

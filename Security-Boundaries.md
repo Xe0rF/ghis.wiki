@@ -4,7 +4,7 @@
 
 `ghis` 的目标是让显示身份与实际 Git/`gh` 身份一致。
 
-Profile 已选且 ghis 接管凭据时，凭据不可用会 fail closed。声明 `passthrough` 的 Profile 例外，见下文。
+Profile 已选且 ghis 接管凭据时，凭据不可用会 fail closed。`credential_mode = none` 的 Profile 明确拒绝提供 HTTPS 凭据，见下文。
 
 ghis 不会：
 
@@ -13,7 +13,7 @@ ghis 不会：
 - 上传 SSH key；
 - 改写 remote；
 - 替代系统级进程隔离、core dump 或终端安全；
-- 代替 Git 全局配置审计；
+- 自动删除或改写用户已有的 Git 配置（`doctor` 只读，修复命令由用户手动执行）；
 - 修改 GitHub 账户设置。
 
 长期 token 由 `gh` 的凭据存储负责，或由 `command` 模式所指定的外部凭据存储负责。ghis 的配置、缓存、状态、日志和命令行参数不含 token；`credential_command` 存的是取件命令，不是凭据本身。
@@ -27,27 +27,24 @@ Profile 的 `credential_mode` 决定 HTTPS 凭据由谁提供。身份与签名�
 | 模式 | 写入专用凭据助手 | 清空继承链 | token 来源 | 取不到凭据时 |
 | --- | --- | --- | --- | --- |
 | `manage` | 是 | 是 | `gh auth token` | 停止 |
-| `passthrough` | 否 | 否 | 不参与 | 不适用 |
+| `none` | 是 | 是 | 不参与（helper 返回 `quit=true`） | 停止 |
 | `command` | 是 | 是 | Profile 指定的命令 | 停止 |
 
-`manage` 与 `command` 写入完全相同的助手字符串。差异只在助手进程内部：前者向 `gh` 索取，后者执行 Profile 的 `credential_command`。`unbind` 与 `doctor` 识别助手时不需要区分模式。
+三种模式写入完全相同的助手字符串和空值重置。差异只在助手进程内部：`manage` 向 `gh` 索取，`command` 执行 Profile 的 `credential_command`，`none` 直接拒绝。`unbind` 与 `doctor` 识别助手时不需要区分模式。
 
 `command` 的命令以 argv 形式保存，逐项传给子进程，不经过 shell。执行前先清除继承的 `GH_TOKEN` 等 GitHub CLI 变量。命令输出即 token，去除首尾空白后由 ghis 配上 username 返回给 Git。命令失败或无输出时停止，行为与 `manage` 相同。
 
-### passthrough 放弃的保证
+### none 拒绝的凭据
 
-`passthrough` 不写入任何凭据配置，**包括 `manage` 用于截断继承链的那个空值**。因此 Git 会使用 system/global 配置继承来的凭据助手。
+`none` 不是"保留继承链"：它写入与 `manage` 相同的空值重置和助手字符串，然后由 helper 返回 `quit=true`。因此 Git 不会尝试 system/global 继承来的 helper，也不会回退到终端提示或其他账号。
 
-这是有意的责任转移，不是缺陷。该模式的含义是：这个仓库的凭据由用户自己负责。ghis 不参与解析，也不会因为取不到凭据而中止操作。
+这适合只用 SSH remote、不希望 HTTPS 路径静默使用任何账号的场景。SSH 认证不受影响，仍由 Profile 的 `ssh.mode` 或系统 SSH 配置决定。
 
-两个后果需要用户知晓：
-
-- 继承链里的 helper 可能指向另一个账号，ghis 不再检查这一点；
-- 命令行的凭据助手覆盖检查对该模式放宽。`manage` 与 `command` 仍然拒绝，理由是它们需要防止凭据被绕过，而 `passthrough` 没有 ghis 管理的凭据可供绕过。
+`none` 不改变命令行凭据助手覆盖检查：`manage`、`command` 与 `none` 一律拒绝 `-c credential.helper=...`。
 
 ### 凭据助手接受的请求
 
-安装专用助手的模式只接受同时满足以下条件的请求：
+所有模式都安装同一个专用助手，只接受同时满足以下条件的请求：
 
 | 条件 | 不满足时 |
 | --- | --- |
@@ -65,7 +62,7 @@ Profile 的 `credential_mode` 决定 HTTPS 凭据由谁提供。身份与签名�
 - `Authorization`/`Proxy-Authorization` extraHeader；
 - 可安全解析的 Git alias。
 
-无法安全解析的 Shell alias 会在执行前停止。这个检查不是完整的 system/global Git 配置审计，也不会自动删除用户设置。
+无法安全解析的 Shell alias 会在执行前停止。这个执行前检查只覆盖上述绕过路径，不会自动删除用户设置；覆盖 system/global/local/worktree 全范围的只读审计由 `ghis doctor` 提供。
 
 ## `gh` 目标边界
 
@@ -153,7 +150,9 @@ command gh …
 
 ## 诊断信息脱敏
 
-`doctor` 和 Git config diagnostics 只读合并后的 Git 配置，并报告 scope、origin、影响和建议。
+`doctor` 和 Git config diagnostics 只读检查 system/global/local/worktree/命令行所有 Git 配置来源，以及环境变量、SSH 配置和全局基线，并按 layer、source、key、影响给出修复建议。
+
+判定是绝对的：任何不是 ghis 写入的条目都算外部来源，即使它的值恰好等于当前 Profile。该值仍然可能决定未绑定仓库或另一个 Profile 的身份。
 
 以下内容会脱敏或限制长度：
 
@@ -163,8 +162,10 @@ command gh …
 - SSH command 内容；
 - URL userinfo；
 - inline SSH 公钥；
+- 环境变量的值（只报变量名）；
+- SSH 差异的具体值（只报键名）；
 - 控制字符。
 
 日志记录动作类型、路径和 Profile ID，但不记录 token、remote URL、密钥或凭据助手内容。
 
-`doctor --json` 的 `warnings` 和结构化字段比退出码更适合自动化判断。
+`doctor --json` 的 `findings` 数组和结构化字段比退出码更适合自动化判断。`repair` 只是建议，ghis 不会自动执行。

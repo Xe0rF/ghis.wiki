@@ -63,10 +63,12 @@ worktree-local Git config              └── 包装器：gh token / 主机�
 
 - `ghis.profile`；
 - `includeIf.gitdir`；
-- 当前 Profile host 的凭据助手，`passthrough` 除外；
+- 当前 Profile host 的凭据助手（所有 `credential_mode` 都写入同一助手）；
 - 可用的 named 钩子。
 
 主仓库和每个 linked worktree 可以使用不同 Profile，互不覆盖。
+
+Profile 片段同时写入 `user`、`author` 和 `committer` 的 name/email。Git 中 `author.*`/`committer.*` 优先于 `user.*`，因此仓库 local 或 include 进来的 `user.email` 无法覆盖已绑定仓库的 Profile 身份。
 
 裸仓库没有 worktree，因此使用 repository-local config。
 
@@ -75,6 +77,26 @@ worktree-local Git config              └── 包装器：gh token / 主机�
 `ghis sync` 会重建配置片段，并根据可丢弃的状态索引修复已登记仓库的 include、凭据助手和钩子。
 
 仓库自身的 `ghis.profile` 是事实来源。状态索引不能凭空恢复已经解除的绑定。
+
+## 全局 Git 基线
+
+`ghis gitconfig setup` 在用户全局 Git 配置中只增加一条：
+
+```ini
+[include]
+	path = /path/to/config/ghis/global.gitconfig
+```
+
+生成文件只包含：
+
+```ini
+[user]
+	useConfigOnly = true
+```
+
+未绑定 Profile 的仓库因此不会用 Git 自动推断的 `user@host` 提交，而是让 `git commit` 直接失败。ghis 只拥有这一条 include 和这个生成文件；`gitconfig uninstall` 用精确的 `--fixed-value --unset-all` 只移除自己的路径，其他全局内容保持原样。`teardown` 也会撤销这一条；`onboard` 默认安装。
+
+基线文件放在 `ConfigPaths.config_dir`，不跟随 `--config` 的片段命名空间——全局基线是机器属性，不属于某个 Profile 集合。
 
 ## XDG 数据模型
 
@@ -95,15 +117,15 @@ worktree-local Git config              └── 包装器：gh token / 主机�
 
 绑定仓库的凭据助手精确对应 Profile host。
 
-`credential_mode` 为 `manage` 与 `command` 时，执行顺序是：
+`credential_mode` 为 `manage`、`command` 和 `none` 时都执行相同写入，执行顺序是：
 
 1. 先用空值截断继承的凭据助手链；
 2. 再调用 ghis 凭据助手；
-3. 只在 HTTPS、host、credential username 和 token 都匹配时响应。
+3. `manage`/`command` 只在 HTTPS、host、credential username 和 token 都匹配时响应；`none` 直接拒绝。
 
 否则返回 `quit=true`，不继续询问其他凭据助手，也不弹出认证提示。
 
-`credential_mode` 为 `passthrough` 时不执行上述任何一步，仓库保留自身的凭据配置。
+`credential_mode` 为 `none` 时助手仍被调用，但返回 `quit=true` 和模式说明。它不会退回继承链，也不会改用另一个账号；SSH remote 不受影响。
 
 ### 取件来源
 

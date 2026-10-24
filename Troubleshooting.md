@@ -64,7 +64,8 @@ GHIS_BYPASS=1 git config --show-origin --get-all gpg.ssh.program
 `sync` 不会：
 
 - 改写 global `user.name`/`user.email`；
-- 根据状态索引重建已解除的绑定。
+- 根据状态索引重建已解除的绑定；
+- 添加或删除全局基线的 `include.path`（已安装时只重写生成文件）。
 
 `--show-origin` 用于定位 global、system、local、worktree、命令行 `-c` 或环境变量造成的覆盖。
 
@@ -77,9 +78,12 @@ linked worktree 必须在自己的 worktree config 中保存 ghis 值。
 **目标：**确认 Profile host/login 与 `gh` 登录状态一致。
 
 ```sh
-ghis doctor --json
+ghis doctor            # 分层文本
+ghis doctor --json     # findings、repairs 与状态事实
 GHIS_BYPASS=1 gh auth status --hostname HOST
 ```
+
+`doctor` 会检查 system/global/local/worktree/命令行所有 Git 配置来源，以及相关环境变量（只报名字）、外部 SSH 配置和全局基线。输出按“外部来源 / 全局基线 / ghis 状态 / 当前仓库 / 外部依赖”分组。修复项是建议，ghis 不会自动执行。
 
 特别检查 GHES 非默认端口。
 
@@ -112,15 +116,30 @@ GHIS_BYPASS=1 git config --show-origin --get-all http.https://HOST.extraHeader
 
 绑定 Profile 的首个空值用于重置继承链。未绑定仓库和其他 host 不受它保护。
 
-### passthrough 仓库推送失败
+### none 仓库的 HTTPS 操作失败
 
-ghis 在联网操作前会提示 `credential_mode 为 passthrough`。看到这行说明凭据由仓库自己负责，ghis 没有写入任何助手：
+`none` 会在联网操作前提示一次。git 的凭据助手仍会被调用，但返回 `quit=true`，stderr 会说明该 Profile 的 `credential_mode` 为 `none`。这不是配置缺失，也不会回退到全局 helper 或终端提示。
 
 ```sh
 GHIS_BYPASS=1 git config --show-origin --get-all credential.https://HOST.helper
 ```
 
-该命令没有输出是预期结果，不是配置缺失。此时应检查该仓库实际使用的凭据来源，例如全局 helper、SSH key 或环境变量。继承链里的 helper 可能指向另一个账号。
+看到 ghis 的空值重置与助手字符串是预期结果。要使用 HTTPS，请把 Profile 改为 `manage` 或 `command` 并运行 `ghis sync`；只用 SSH 时保持 `none`，并确认 remote 是 SSH URL。
+
+### doctor 报告“外部来源”
+
+绝对判定意味着：任何不是 ghis 片段或基线写入的身份、签名、helper、URL rewrite 等条目都会报出，即使它的值等于当前 Profile。这通常来自旧的全局 `user.name`/`user.email`、`gh auth setup-git` 写入的 helper，或 system 配置。
+
+按报告中的 `repair.command` 手动处理，例如：
+
+```sh
+git config --file ~/.gitconfig --unset-all user.name
+git config --file ~/.gitconfig --unset-all user.email
+```
+
+同一文件里还有 ghis 自有值时，`doctor` 会建议 `--edit` 而不是 `--unset-all`。system 配置需要管理员权限。ghis 不会自动删除这些条目。
+
+`ghis sync` 修复 ghis 自己的片段、绑定、helper 和钩子；`ghis gitconfig setup` 安装或修复全局基线。两者都不会删除用户条目。
 
 ### command 模式取件失败
 
